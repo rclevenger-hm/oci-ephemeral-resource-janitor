@@ -309,6 +309,8 @@ class RunJanitorTests(unittest.TestCase):
             "selected_count": 2,
             "action": "stop",
             "dry_run": False,
+            "limited": False,
+            "reason_counts": {"expired": 2, "not_expired": 1},
         }
         self.assertEqual(cleanup_resources.main(), 0)
         mock_run.return_value["status"] = "partial"

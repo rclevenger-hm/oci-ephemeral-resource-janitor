@@ -668,6 +668,26 @@ def run_janitor(config: Optional[JanitorConfig] = None) -> dict[str, Any]:
     return report
 
 
+def format_run_event(report: Mapping[str, Any], request_id: Optional[str] = None) -> str:
+    """Render only aggregate telemetry shared by the CLI and Function."""
+    event = {
+        "event": "janitor.run." + report.get("status", "completed"),
+        "run_id": report.get("run_id"),
+        "action": report["action"],
+        "dry_run": report["dry_run"],
+        "limited": report["limited"],
+        "scanned_count": report["scanned_count"],
+        "candidate_count": report["candidate_count"],
+        "selected_count": report["selected_count"],
+        "reason_counts": report["reason_counts"],
+        "outcome_counts": report.get("outcome_counts", {}),
+        "outcome_reason_counts": report.get("outcome_reason_counts", {}),
+    }
+    if request_id:
+        event["request_id"] = request_id
+    return json.dumps(event, sort_keys=True, separators=(",", ":"))
+
+
 def handle_cleanup(config: Optional[JanitorConfig] = None) -> int:
     """Compatibility wrapper returning the number of selected janitor actions."""
     return int(run_janitor(config)["selected_count"])
@@ -678,15 +698,10 @@ def main() -> int:
 
     try:
         report = run_janitor()
-        LOGGER.info(
-            "Janitor run completed: scanned=%s eligible=%s selected=%s action=%s dry_run=%s",
-            report["scanned_count"],
-            report["candidate_count"],
-            report["selected_count"],
-            report["action"],
-            report["dry_run"],
-        )
-        return 0 if report.get("status", "completed") == "completed" else 1
+        status = report.get("status", "completed")
+        level = {"completed": logging.INFO, "partial": logging.WARNING}.get(status, logging.ERROR)
+        LOGGER.log(level, format_run_event(report))
+        return 0 if status == "completed" else 1
     except KeyError as exc:
         LOGGER.error("Missing required configuration: %s", exc)
         return 1
