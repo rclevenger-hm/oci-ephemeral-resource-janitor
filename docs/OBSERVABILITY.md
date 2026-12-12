@@ -69,6 +69,14 @@ eligibility, shared-budget exhaustion, and unresolved prior actions appear in th
 outcome reasons, independently of discovery reason counts. Use run IDs to locate
 protected audit reports; do not add them as metric labels.
 
+The local CLI logs the same aggregate JSON summary to stderr when a report is
+returned, without the Function-only `request_id`. Completed, partial and failed
+reports are logged at INFO, WARNING and ERROR respectively, subject to
+`LOG_LEVEL`. Partial and failed runs still exit with status 1. The `run_id` and
+outcome counts let operators reconcile the event against the protected report
+without putting resource identifiers into log queries. The logging formatter
+can prefix the JSON message with a level and logger name.
+
 ## Alerts
 
 Recommended initial alerts are intentionally small and actionable:

@@ -240,6 +240,43 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(self.objects.reports()[0], report)
         self.assertEqual(len(self.objects.state()["reservations"]), 3)
 
+    def test_cli_logs_the_durable_outcome_without_resource_details(self):
+        for failure, status, level, counts in (
+            (None, "completed", "INFO", {"submitted": 3}),
+            (ServiceFailure(409), "partial", "WARNING", {"submitted": 2, "failed": 1}),
+            (TimeoutError(), "failed", "ERROR", {"submitted": 1, "unknown": 1, "not_attempted": 1}),
+        ):
+            with self.subTest(status=status):
+                self.objects = FakeObjects()
+                self.client = FakeCompute(instance("fixture-one"), instance("fixture-two"), instance("fixture-z"))
+                if failure is not None:
+                    self.client.failure["fixture-two"] = failure
+                with patch.object(c, "load_config_from_env", return_value=self.config):
+                    with self.assertLogs(c.LOGGER, level="INFO") as logs:
+                        exit_code = c.main()
+
+                self.assertEqual(exit_code, 0 if status == "completed" else 1)
+                self.assertEqual(len(logs.records), 1)
+                self.assertEqual(logs.records[0].levelname, level)
+                message = logs.records[0].getMessage()
+                event = json.loads(message)
+                saved = self.objects.reports()[0]
+                self.assertEqual(saved["status"], status)
+                self.assertEqual(event, {
+                    "event": "janitor.run." + status,
+                    "run_id": saved["run_id"],
+                    "action": "stop",
+                    "dry_run": False,
+                    "limited": False,
+                    "scanned_count": 3,
+                    "candidate_count": 3,
+                    "selected_count": 2 if status == "failed" else 3,
+                    "reason_counts": saved["reason_counts"],
+                    "outcome_counts": counts,
+                    "outcome_reason_counts": saved["outcome_reason_counts"],
+                })
+                self.assertNotIn("fixture-", message)
+
     def test_partial_report_is_also_written_to_local_mirror(self):
         self.client = FakeCompute(instance("a"), instance("b"))
         self.client.failure["b"] = ServiceFailure(409)

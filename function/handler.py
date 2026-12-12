@@ -91,22 +91,7 @@ def handler(ctx, data: io.BytesIO = None):
         config = cleanup_resources.load_request_config(payload)
         report = cleanup_resources.run_janitor(config)
         status = report.get("status", "completed")
-        LOGGER.info(
-            _event(
-                "janitor.run." + status,
-                request_id,
-                scanned_count=report["scanned_count"],
-                candidate_count=report["candidate_count"],
-                selected_count=report["selected_count"],
-                action=report["action"],
-                dry_run=report["dry_run"],
-                limited=report["limited"],
-                reason_counts=report["reason_counts"],
-                run_id=report.get("run_id"),
-                outcome_counts=report.get("outcome_counts", {}),
-                outcome_reason_counts=report.get("outcome_reason_counts", {}),
-            )
-        )
+        LOGGER.info(cleanup_resources.format_run_event(report, request_id))
         return _build_response(
             ctx,
             _correlated_body(
